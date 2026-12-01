@@ -1,4 +1,4 @@
-//! The curated plugin index (`nyxos-project/nyx-plugin-index`): plugins by name,
+//! The curated plugin index (`design-nexus/nyx-plugin-index`): plugins by name,
 //! each pinned to a commit (and to its artifacts' hashes), so `nyx plugin add NAME`
 //! installs exactly what was reviewed.
 //!
@@ -23,7 +23,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::time::{Duration, SystemTime};
 
-pub const DEFAULT_URL: &str = "https://raw.githubusercontent.com/nyxos-project/nyx-plugin-index/main/index.toml";
+pub const DEFAULT_URL: &str = "https://raw.githubusercontent.com/design-nexus/nyx-plugin-index/main/index.toml";
 const FRESH: Duration = Duration::from_secs(24 * 3600);
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
