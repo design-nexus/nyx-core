@@ -1,5 +1,4 @@
-//! `nyx-platform JOB [ARGS…]`: the jobs Omarchy's `omarchy-JOB` scripts do, for NyxOS,
-//! with the same arguments and output. Where the script is installed, it runs instead.
+//! `nyx-platform JOB [ARGS…]`: NyxOS desktop jobs with stable arguments and output.
 
 mod desktop;
 mod dns;
@@ -30,15 +29,6 @@ pub fn main(args: Vec<String>) -> i32 {
             return 0;
         }
         _ => {}
-    }
-    // Omarchy's own script, where there is one.
-    if crate::JOBS.contains(&job.as_str())
-        && let Some(script) = crate::find(&format!("omarchy-{job}"))
-    {
-        use std::os::unix::process::CommandExt;
-        let err = Command::new(script).args(&rest).exec();
-        eprintln!("nyx-platform: {err}");
-        return 1;
     }
     let r = match job.as_str() {
         "network-band" => net::band(&rest),

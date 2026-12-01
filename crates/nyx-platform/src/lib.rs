@@ -1,16 +1,13 @@
 //! Which command does a desktop job on this computer.
 //!
-//! The Nyx apps grew up on Omarchy and call its `omarchy-JOB` scripts (`omarchy-network-band`,
-//! `omarchy-dns`, …). NyxOS has none of them: its `nyx-platform JOB` does the same jobs
-//! with the same arguments and output, so an app parses one format everywhere.
-//!
-//! [`command`] picks: Omarchy's script where it's installed (Omarchy keeps its own),
-//! else `nyx-platform JOB` where `nyx-platform` does that job, else nothing (the app
-//! hides the feature, as it did without the script).
+//! NyxOS runs desktop jobs through `nyx-platform JOB` with stable arguments and output
+//! so apps parse one format everywhere. Legacy `omarchy-JOB` names are still recognized
+//! by [`resolve`] / [`present`] and rewritten to `nyx-platform`, but Omarchy scripts are
+//! never preferred or executed — NyxOS is the sole supported distribution.
 
 use std::path::{Path, PathBuf};
 
-/// The jobs `nyx-platform` does, named as Omarchy names its scripts (`omarchy-` + job).
+/// The jobs `nyx-platform` does (legacy Omarchy script names were `omarchy-` + job).
 pub const JOBS: &[&str] = &[
     "network-band",
     "network-status",
@@ -51,14 +48,11 @@ fn is_executable(p: &Path) -> bool {
     p.metadata().is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
 }
 
-/// The command for `job` (without its arguments): `["omarchy-JOB"]` or
-/// `["nyx-platform", "JOB"]`, or `None` when nothing here does it.
+/// The command for `job` (without its arguments): `["nyx-platform", "JOB"]`,
+/// or `None` when nothing here does it.
 pub fn command(job: &str) -> Option<Vec<String>> {
-    let script = format!("omarchy-{job}");
-    if find(&script).is_some() {
-        return Some(vec![script]);
-    }
-    (find("nyx-platform").is_some() && installed_jobs().iter().any(|j| j == job)).then(|| vec!["nyx-platform".into(), job.into()])
+    (find("nyx-platform").is_some() && installed_jobs().iter().any(|j| j == job))
+        .then(|| vec!["nyx-platform".into(), job.into()])
 }
 
 /// `job`'s command followed by `args`.
@@ -94,13 +88,12 @@ pub fn job_for_script(script: &str) -> Option<&str> {
     installed_jobs().iter().any(|j| j == job).then_some(job)
 }
 
-/// `args` to run here: an `omarchy-JOB …` command becomes `nyx-platform JOB …` where the
-/// script isn't installed and `nyx-platform` does that job. Anything else is unchanged,
-/// so an app's command helper can pass every command through this.
+/// `args` to run here: an `omarchy-JOB …` command becomes `nyx-platform JOB …` when
+/// `nyx-platform` does that job. Anything else is unchanged, so an app's command helper
+/// can pass every command through this.
 pub fn resolve(args: &[&str]) -> Vec<String> {
     if let Some((program, rest)) = args.split_first()
         && let Some(job) = job_for_script(program)
-        && find(program).is_none()
         && find("nyx-platform").is_some()
     {
         let mut v = vec!["nyx-platform".to_string(), job.to_string()];
@@ -110,8 +103,8 @@ pub fn resolve(args: &[&str]) -> Vec<String> {
     args.iter().map(|a| a.to_string()).collect()
 }
 
-/// Whether `program` runs here: on `PATH` (or, given a path, it exists), or an
-/// `omarchy-JOB` script `nyx-platform` stands in for.
+/// Whether `program` runs here: on `PATH` (or, given a path, it exists), or a legacy
+/// `omarchy-JOB` name that `nyx-platform` implements.
 pub fn present(program: &str) -> bool {
     if program.contains('/') {
         return Path::new(program).exists();
