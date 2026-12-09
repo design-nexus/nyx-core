@@ -81,10 +81,9 @@ impl Instance {
     }
 }
 
-/// A socket path that exists and is a socket. A crashed Hyprland can leave its folder.
+/// A socket path with a live listener. A crashed Hyprland can leave a stale `.socket2.sock` file.
 fn live(path: &Path) -> bool {
-    use std::os::unix::fs::FileTypeExt;
-    std::fs::metadata(path).is_ok_and(|m| m.file_type().is_socket())
+    UnixStream::connect(path).is_ok()
 }
 
 fn short(text: &str) -> &str {
@@ -121,6 +120,17 @@ pub(crate) mod tests {
         std::thread::sleep(Duration::from_millis(20));
         let _b = instance(&tmp, "b");
         let found = Instance::find_in(&tmp, Some(Path::new("gone"))).unwrap();
+        assert_eq!(found.dir, tmp.join("b"));
+    }
+
+    #[test]
+    fn stale_named_instance_falls_back_to_live_one() {
+        let tmp = tempdir("stale-socket");
+        let dead = instance(&tmp, "a");
+        drop(dead);
+        std::thread::sleep(Duration::from_millis(20));
+        let _b = instance(&tmp, "b");
+        let found = Instance::find_in(&tmp, Some(Path::new("a"))).unwrap();
         assert_eq!(found.dir, tmp.join("b"));
     }
 
