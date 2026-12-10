@@ -408,6 +408,16 @@ impl Desktop {
         }
         self.windows.sort_by_key(|w| w.focus_order);
         self.active_window = active.filter(|a| !a.is_empty() && *a != "0x0").map(address);
+        self.count_windows();
+    }
+
+    /// Each workspace's window count, from the window list. Hyprland's `workspaces` reply
+    /// has the count, but window events don't re-read it, so it's taken from the windows
+    /// here whenever they change.
+    fn count_windows(&mut self) {
+        for ws in &mut self.workspaces {
+            ws.windows = self.windows.iter().filter(|w| w.workspace == ws.id).count() as u32;
+        }
     }
 
     /// Apply one event. Events that need fresh data from Hyprland
@@ -470,6 +480,7 @@ impl Desktop {
                         },
                     );
                 }
+                self.count_windows();
                 c.windows = true;
             }
             Event::CloseWindow { address } => {
@@ -485,12 +496,14 @@ impl Desktop {
                     self.active_window = None;
                     c.focus = true;
                 }
+                self.count_windows();
                 c.windows = true;
             }
             Event::MoveWindow { address, workspace } => {
                 if let Some(w) = self.window_mut(address) {
                     w.workspace = *workspace;
                 }
+                self.count_windows();
                 c.windows = true;
             }
             Event::WindowTitle { address, title } => {
@@ -1037,6 +1050,19 @@ mod tests {
         assert!(d.window("abc123").is_none());
         let orders: Vec<i32> = d.windows.iter().map(|w| w.focus_order).collect();
         assert_eq!(orders, vec![0, 1, 2]);
+    }
+
+    #[test]
+    fn window_events_update_workspace_counts() {
+        let mut d = desktop();
+        let count = |d: &Desktop, id: i64| d.workspaces.iter().find(|w| w.id == id).unwrap().windows;
+        let (before_5, before_2) = (count(&d, 5), count(&d, 2));
+        d.apply(&Event::parse("openwindow>>abc123,5,kitty,~"));
+        assert_eq!(count(&d, 5), before_5 + 1, "a window opened on 5 counts there");
+        d.apply(&Event::parse("movewindowv2>>abc123,2,2"));
+        assert_eq!((count(&d, 5), count(&d, 2)), (before_5, before_2 + 1), "a moved window counts on its new workspace");
+        d.apply(&Event::parse("closewindow>>abc123"));
+        assert_eq!(count(&d, 2), before_2, "a closed window stops counting");
     }
 
     #[test]
